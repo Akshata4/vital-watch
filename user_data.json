@@ -1,0 +1,54 @@
+{
+  "p1": {
+    "name": "John Doe",
+    "age": 72,
+    "user_contact": "408-590-1557",
+    "emergency_contact": {
+      "name": "Jane Doe",
+      "relationship": "Wife",
+      "phone": "123-456-7890"
+    },
+    "medical_history": ["Diabetes", "Hypertension"],
+    "primary_doctor_contact": "111-222-3333",
+    "doctor_remarks": "Patient has a history of hypertension. While his heart rate is generally stable, any sudden, sustained spikes above 120 bpm, especially if accompanied by dizziness or chest pain, should be treated as a high-priority alert. Monitor for consistency."
+  },
+  "p2": {
+    "name": "Emily Smith",
+    "age": 68,
+    "user_contact": "876-543-2109",
+    "emergency_contact": {
+      "name": "Michael Smith",
+      "relationship": "Son",
+      "phone": "234-567-8901"
+    },
+    "medical_history": ["Thyroid Disorder"],
+    "primary_doctor_contact": "444-555-6666",
+    "doctor_remarks": "Thyroid condition can sometimes lead to fluctuations in heart rate. A resting heart rate between 55-95 bpm is considered normal for this patient. Pay attention to prolonged periods of unusually high or low rates outside this baseline."
+  },
+  "p3": {
+    "name": "David Johnson",
+    "age": 80,
+    "user_contact": "408-590-1557",
+    "emergency_contact": {
+      "name": "Sarah Johnson",
+      "relationship": "Daughter",
+      "phone": "345-678-9012"
+    },
+    "medical_history": ["Osteoporosis", "Mild Cognitive Impairment"],
+    "primary_doctor_contact": "777-888-9999",
+    "doctor_remarks": "No specific cardiac history, but patient's age is a factor. A standard resting heart rate of 60-100 bpm is expected. An alert for a heart rate significantly outside this range, or a sudden change, warrants a check-in, especially given potential communication difficulties."
+  },
+  "p4": {
+    "name": "Maria Garcia",
+    "age": 75,
+    "user_contact": "654-321-0987",
+    "emergency_contact": {
+      "name": "Carlos Garcia",
+      "relationship": "Husband",
+      "phone": "456-789-0123"
+    },
+    "medical_history": ["Asthma", "Glaucoma"],
+    "primary_doctor_contact": "000-111-2222",
+    "doctor_remarks": "Be aware that some asthma medications (like rescue inhalers) can cause a temporary increase in heart rate. This is usually not a cause for alarm unless it persists for more than an hour or is accompanied by other symptoms like severe shortness of breath."
+  }
+}

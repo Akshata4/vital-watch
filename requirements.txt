@@ -1,0 +1,6 @@
+confluent-kafka
+Flask
+google-cloud-aiplatform
+aiohttp
+google-cloud-storage
+twilio
