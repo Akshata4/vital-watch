@@ -32,11 +32,52 @@ https://github.com/user-attachments/assets/e1849f23-0a14-4ffb-a100-506cbc7e2f80
 
 ## 🧩 Architecture Overview
 
-- Input: wearable alerts are produced to Kafka topic `wearable.alerts.http`
-- LLM Service: consumes alerts, calls Gemini, publishes enriched records to `wearable.text`
-- Audio Service: consumes `wearable.text`, generates audio, uploads to GCS, publishes to `wearable.audio` and saves final record to BigQuery
+- Input: wearable alerts are produced to a Kafka topic (configurable; examples in code include `wearable.raw.http` and `wearable.alerts.http`)
+- LLM Service: consumes raw alerts, calls Vertex AI Gemini to analyze and personalize messages, and publishes enriched records to `wearable.text`
+- Audio Service: consumes `wearable.text`, generates audio via ElevenLabs, uploads to GCS, publishes metadata to `wearable.audio`, and saves the final record to BigQuery
 - Call Service: consumes `wearable.audio` and triggers Twilio voice calls with signed audio URLs
-- Dashboard: Streamlit app (in `dashboard/`) reads BigQuery and shows alert history
+- Dashboard: Streamlit app (in `dashboard/`) queries BigQuery and shows alert history and vitals
+
+---
+
+## 📁 Repository layout
+
+- `service/` 🔧 — Backend services and utilities (intended for deployment on Cloud Run):
+  - `main.py` — Entrypoint that runs three in-process Kafka services (LLM analysis, audio generation, call notifications) for local testing or simple deployments.
+  - `producer.py` — Simple Kafka producer to simulate wearable events (`wearable.raw.http`). Helpful for local testing.
+  - `get_signed_url.py` — Utility to generate short-lived signed GCS URLs for private audio files.
+  - `notifications.py` — Twilio integration to make voice calls and play audio via signed URLs.
+  - `save_alert.py` — BigQuery helper to persist enriched alerts to the `alert_history` table.
+  - `deploy.sh`, `Dockerfile` — scripts and container configuration for building and deploying the service to Cloud Run.
+  - `requirements.txt`, `user_data.json` — Python deps and sample user data used by services.
+
+- `dashboard/` 🖥️ — Frontend Streamlit app (can be deployed to Cloud Run):
+  - `app.py` — Streamlit dashboard that queries BigQuery and shows vitals, trend charts, and recent alerts.
+  - `user.json` — Sample user metadata used by the dashboard for display and personalization.
+  - `Dockerfile`, `deploy.sh`, `requirements.txt` — container and deployment scripts for Cloud Run.
+
+- `assets/` — Images and demo assets used in this README.
+- Top-level:
+  - `README.md` — This file
+
+> Notes:
+> - Configuration for Kafka topics and credentials, ElevenLabs and Twilio API keys, Google credentials, and other secrets are currently in plaintext placeholders in the code for convenience; prefer environment variables or Secret Manager in production.
+> - The dashboard generates signed URLs for private audio files using a `key.json` service account file located in the `dashboard/` directory (or via default application credentials).
+
+---
+
+## Topics & Config
+
+- Kafka topics used (examples in code):
+  - `wearable.raw.http` — producer simulator (see `service/producer.py`)
+  - `wearable.alerts.http` — consumed by the LLM service in `service/main.py` (configure to match your producer)
+  - `wearable.text` — LLM analysis outputs
+  - `wearable.audio` — audio metadata outputs consumed by the call service
+
+- Where to configure:
+  - Kafka bootstrap servers, SASL username/password: set them in `service/main.py` or replace with environment variables.
+  - `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, and GCP project/bucket names are configured in code and should be provided via environment variables or a secure secrets store in production.
+
 
 ---
 
@@ -74,7 +115,11 @@ pip install -r requirements.txt
 ```
 
 3. Configure credentials and settings:
-- Place your Google service account JSON at the repo root as `key.json`, or set `GOOGLE_APPLICATION_CREDENTIALS` to its path.
+- Provide Google credentials via a service account JSON file (or Application Default Credentials). For local testing you can either:
+  - place a `key.json` at the repo root and set `GOOGLE_APPLICATION_CREDENTIALS=./key.json`, or
+  - place `dashboard/key.json` for the Streamlit dashboard (it looks for `dashboard/key.json` by default), or
+  - use ADC (e.g., `gcloud auth application-default login`).
+  In production, prefer Secret Manager / environment variables rather than committing keys to disk.
 - Edit `main.py` and/or set environment variables for Kafka and API keys:
   - `BOOTSTRAP_SERVERS`, `KAFKA_API_KEY`, `KAFKA_API_SECRET`
   - `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`
@@ -88,12 +133,24 @@ pip install -r requirements.txt
 
 ## ▶️ Running Locally
 
-- Start the main services (LLM, audio, and call services):
+- Start all backend services (LLM analysis, audio generation, call notifications) locally for testing:
 
 ```bash
-python main.py
+python service/main.py
 ```
-This will start three background threads that consume/produce Kafka messages as configured.
+
+This will start three service threads (LLM, audio, call) that consume and produce Kafka messages as configured.
+
+- Run a producer simulator to generate test wearable events:
+
+```bash
+python service/producer.py
+```
+
+- Test other utilities individually:
+  - Generate a signed GCS URL: `python service/get_signed_url.py` (edit blob name in the `__main__` block)
+  - Test Twilio call flow: `python service/notifications.py` (replace the test number and credentials in the `__main__` block)
+  - Test BigQuery save: `python service/save_alert.py` (uses `__main__` example)
 
 - Run the dashboard (Streamlit):
 
@@ -101,25 +158,49 @@ This will start three background threads that consume/produce Kafka messages as 
 streamlit run dashboard/app.py --server.port 8080 --server.address 0.0.0.0 --server.enableWebsocketCompression=false --server.enableCORS=false
 ```
 
-- Test Twilio call logic locally by running `notifications.py` (update test values in the `__main__` block first).
+Notes:
+- The dashboard expects a `key.json` service account in `dashboard/` (or valid application default credentials) for signed URL generation.
+- Ensure Kafka topics and credentials are configured (either in code or via environment variables) before starting services.
+
 
 ---
 
 ## 🐳 Docker / Deployment
 
-- Build and run with Docker (example):
+Both the `service/` and `dashboard/` folders include a `Dockerfile` and a `deploy.sh` for container builds and Cloud Run deployments.
+
+- Build and run locally (example for each component):
 
 ```bash
-docker build -t vital-watch .
-# pass env vars and mount key.json if needed
-docker run -p 8080:8080 --env GOOGLE_APPLICATION_CREDENTIALS=/app/key.json -v $(pwd)/key.json:/app/key.json vital-watch
+# From repo root, build service container
+docker build -t vital-watch-service -f service/Dockerfile service/
+# Build dashboard container
+docker build -t vital-watch-dashboard -f dashboard/Dockerfile dashboard/
+
+# Run locally (pass credentials as env vars or mount files)
+docker run -p 8080:8080 --env GOOGLE_APPLICATION_CREDENTIALS=/app/key.json -v $(pwd)/dashboard/key.json:/app/key.json vital-watch-dashboard
 ```
 
-- Deploy to Cloud Run using the provided `deploy.sh` (update region and service name as needed):
+- Deploy to Cloud Run (example using the provided scripts):
 
 ```bash
-./deploy.sh
+# Deploy backend services
+cd service && ./deploy.sh
+# Deploy dashboard
+cd ../dashboard && ./deploy.sh
 ```
+
+- gcloud CLI example (manual):
+
+```bash
+gcloud run deploy vital-watch-service --image gcr.io/$PROJECT_ID/vital-watch-service --region us-east1 --set-env-vars "KEY=VALUE" --platform managed
+```
+
+Tips:
+- Update the `deploy.sh` scripts with your project, region, and service names before running.
+- Ensure sensitive values (Kafka creds, ElevenLabs, Twilio, GCP keys) are provided via Cloud Run environment variables or Secret Manager rather than hard-coding them.
+- Confirm IAM permissions (Storage, BigQuery) for the service account used by Cloud Run.
+
 
 ---
 
