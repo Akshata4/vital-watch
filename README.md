@@ -3,6 +3,7 @@
 **AI-driven alerting and notification pipeline for wearable health devices.**
 
 This repository contains the services and dashboard built for the AI Partner Catalyst project. The system consumes alerts from wearables, uses Vertex AI (Gemini) to analyze severity and create tailored messages, synthesizes audio via ElevenLabs, uploads audio to Google Cloud Storage, saves enriched alerts to BigQuery, and finally notifies users via voice calls (Twilio).
+![vitalwatch-thumbnail](https://github.com/user-attachments/assets/f276c987-281c-4c80-91af-59b96b419dfe)
 
 ---
 ## Demo
